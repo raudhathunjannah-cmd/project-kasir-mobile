@@ -1,5 +1,6 @@
 package com.raudha.ads_kasir.activities;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -71,9 +72,9 @@ public class LoginActivity extends AppCompatActivity {
                     if (loginResponse.isSuccess()) {
                         Toast.makeText(LoginActivity.this, "Login Berhasil!", Toast.LENGTH_SHORT).show();
                         // Pindah ke MainActivity
-                        // Intent intent = new Intent(LoginActivity.this, MainActivity.class);
-                        // startActivity(intent);
-                        // finish();
+                        Intent intent = new Intent(LoginActivity.this, MainActivity.class);
+                        startActivity(intent);
+                        finish();
                     } else {
                         txtError.setText(loginResponse.getMessage());
                         txtError.setVisibility(View.VISIBLE);

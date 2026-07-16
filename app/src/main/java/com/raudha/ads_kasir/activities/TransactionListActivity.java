@@ -3,24 +3,28 @@ package com.raudha.ads_kasir.activities;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.raudha.ads_kasir.R;
+import com.raudha.ads_kasir.api.ApiClient;
+import com.raudha.ads_kasir.api.ApiService;
 import com.raudha.ads_kasir.adapters.TransactionAdapter;
 import com.raudha.ads_kasir.models.Transaction;
+import com.raudha.ads_kasir.models.TransactionResponse;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class TransactionListActivity extends AppCompatActivity {
     private RecyclerView rvTransactions;
@@ -42,49 +46,61 @@ public class TransactionListActivity extends AppCompatActivity {
 
         rvTransactions.setLayoutManager(new LinearLayoutManager(this));
         adapter = new TransactionAdapter(transactionList, transaction -> {
-            // Detail transaksi
+            Toast.makeText(this, "Transaksi: " + transaction.getInvoiceNumber(), Toast.LENGTH_SHORT).show();
         });
         rvTransactions.setAdapter(adapter);
 
         spinnerPeriod.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                loadTransactions(position);
+                loadTransactions();
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
 
-        loadTransactions(0);
+        loadTransactions();
     }
 
-    private void loadTransactions(int period) {
+    private void loadTransactions() {
         progressBar.setVisibility(View.VISIBLE);
-        transactionList.clear();
+        tvEmpty.setVisibility(View.GONE);
 
-        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+        ApiService apiService = ApiClient.getClient().create(ApiService.class);
+        Call<TransactionResponse> call = apiService.getTransactions(1);
 
-        // Data dummy
-        transactionList.add(new Transaction(1, "INV-2024001", new Date(), 150000, "Cash", "Selesai"));
-        transactionList.add(new Transaction(2, "INV-2024002", new Date(), 230000, "QRIS", "Selesai"));
-        transactionList.add(new Transaction(3, "INV-2024003", new Date(), 75000, "Cash", "Pending"));
-        transactionList.add(new Transaction(4, "INV-2024004", new Date(), 450000, "Transfer", "Selesai"));
+        call.enqueue(new Callback<TransactionResponse>() {
+            @Override
+            public void onResponse(Call<TransactionResponse> call, Response<TransactionResponse> response) {
+                progressBar.setVisibility(View.GONE);
 
-        // Filter berdasarkan periode
-        if (period == 3) {
-            // Semua
-        } else {
-            // Filter sesuai periode
-        }
+                if (response.isSuccessful() && response.body() != null) {
+                    TransactionResponse transactionResponse = response.body();
+                    if (transactionResponse.isSuccess()) {
+                        transactionList.clear();
+                        transactionList.addAll(transactionResponse.getData());
+                        adapter.notifyDataSetChanged();
 
-        adapter.notifyDataSetChanged();
-        progressBar.setVisibility(View.GONE);
+                        if (transactionList.isEmpty()) {
+                            tvEmpty.setVisibility(View.VISIBLE);
+                            tvEmpty.setText("Belum ada transaksi");
+                        } else {
+                            tvEmpty.setVisibility(View.GONE);
+                        }
+                    } else {
+                        Toast.makeText(TransactionListActivity.this, transactionResponse.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(TransactionListActivity.this, "Gagal mengambil data transaksi", Toast.LENGTH_SHORT).show();
+                }
+            }
 
-        if (transactionList.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-        }
+            @Override
+            public void onFailure(Call<TransactionResponse> call, Throwable t) {
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(TransactionListActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

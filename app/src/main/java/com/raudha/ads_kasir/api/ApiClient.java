@@ -7,7 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ApiClient {
     // Ganti dengan IP yang benar
-    private static final String BASE_URL = "http://192.168.56.1:8000/api/";
+    private static final String BASE_URL = "http://192.168.207.120:8000/api/";
     private static Retrofit retrofit = null;
 
     public static Retrofit getClient() {

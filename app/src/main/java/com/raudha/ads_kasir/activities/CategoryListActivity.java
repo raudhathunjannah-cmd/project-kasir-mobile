@@ -12,11 +12,18 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.raudha.ads_kasir.R;
+import com.raudha.ads_kasir.api.ApiClient;
+import com.raudha.ads_kasir.api.ApiService;
 import com.raudha.ads_kasir.adapters.CategoryAdapter;
 import com.raudha.ads_kasir.models.Category;
+import com.raudha.ads_kasir.models.CategoryResponse;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class CategoryListActivity extends AppCompatActivity {
     private RecyclerView rvCategories;
@@ -49,22 +56,43 @@ public class CategoryListActivity extends AppCompatActivity {
 
     private void loadCategories() {
         progressBar.setVisibility(View.VISIBLE);
-        categoryList.clear();
+        tvEmpty.setVisibility(View.GONE);
 
-        // Data dummy
-        categoryList.add(new Category(1, "ATK", "Alat Tulis Kantor", 5));
-        categoryList.add(new Category(2, "Elektronik", "Produk Elektronik", 0));
-        categoryList.add(new Category(3, "Fashion", "Pakaian dan Aksesoris", 0));
-        categoryList.add(new Category(4, "Makanan", "Makanan dan Minuman", 0));
+        ApiService apiService = ApiClient.getClient().create(ApiService.class);
+        Call<CategoryResponse> call = apiService.getCategories();
 
-        adapter.notifyDataSetChanged();
-        progressBar.setVisibility(View.GONE);
+        call.enqueue(new Callback<CategoryResponse>() {
+            @Override
+            public void onResponse(Call<CategoryResponse> call, Response<CategoryResponse> response) {
+                progressBar.setVisibility(View.GONE);
 
-        if (categoryList.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-        }
+                if (response.isSuccessful() && response.body() != null) {
+                    CategoryResponse categoryResponse = response.body();
+                    if (categoryResponse.isSuccess()) {
+                        categoryList.clear();
+                        categoryList.addAll(categoryResponse.getData());
+                        adapter.notifyDataSetChanged();
+
+                        if (categoryList.isEmpty()) {
+                            tvEmpty.setVisibility(View.VISIBLE);
+                            tvEmpty.setText("Belum ada kategori");
+                        } else {
+                            tvEmpty.setVisibility(View.GONE);
+                        }
+                    } else {
+                        Toast.makeText(CategoryListActivity.this, categoryResponse.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(CategoryListActivity.this, "Gagal mengambil data kategori", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<CategoryResponse> call, Throwable t) {
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(CategoryListActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void showAddCategoryDialog() {

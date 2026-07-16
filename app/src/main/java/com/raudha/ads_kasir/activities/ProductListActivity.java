@@ -15,11 +15,18 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.raudha.ads_kasir.R;
+import com.raudha.ads_kasir.api.ApiClient;
+import com.raudha.ads_kasir.api.ApiService;
 import com.raudha.ads_kasir.adapters.ProductAdapter;
 import com.raudha.ads_kasir.models.Product;
+import com.raudha.ads_kasir.models.ProductResponse;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class ProductListActivity extends AppCompatActivity {
     private RecyclerView rvProducts;
@@ -59,23 +66,43 @@ public class ProductListActivity extends AppCompatActivity {
 
     private void loadProducts() {
         progressBar.setVisibility(View.VISIBLE);
-        productList.clear();
+        tvEmpty.setVisibility(View.GONE);
 
-        // Data dummy
-        productList.add(new Product(1, "Buku Tulis", "Buku tulis 100 lembar", 5000, 100, 1, "ATK"));
-        productList.add(new Product(2, "Pensil 2B", "Pensil kayu 2B", 3000, 200, 1, "ATK"));
-        productList.add(new Product(3, "Penghapus", "Penghapus putih", 2000, 150, 1, "ATK"));
-        productList.add(new Product(4, "Spidol", "Spidol permanent", 8000, 50, 1, "ATK"));
-        productList.add(new Product(5, "Kertas HVS", "Kertas A4 70gr", 45000, 30, 1, "ATK"));
+        ApiService apiService = ApiClient.getClient().create(ApiService.class);
+        Call<ProductResponse> call = apiService.getProducts(1);
 
-        adapter.notifyDataSetChanged();
-        progressBar.setVisibility(View.GONE);
+        call.enqueue(new Callback<ProductResponse>() {
+            @Override
+            public void onResponse(Call<ProductResponse> call, Response<ProductResponse> response) {
+                progressBar.setVisibility(View.GONE);
 
-        if (productList.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-        }
+                if (response.isSuccessful() && response.body() != null) {
+                    ProductResponse productResponse = response.body();
+                    if (productResponse.isSuccess()) {
+                        productList.clear();
+                        productList.addAll(productResponse.getData());
+                        adapter.notifyDataSetChanged();
+
+                        if (productList.isEmpty()) {
+                            tvEmpty.setVisibility(View.VISIBLE);
+                            tvEmpty.setText("Belum ada produk");
+                        } else {
+                            tvEmpty.setVisibility(View.GONE);
+                        }
+                    } else {
+                        Toast.makeText(ProductListActivity.this, productResponse.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(ProductListActivity.this, "Gagal mengambil data produk", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ProductResponse> call, Throwable t) {
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(ProductListActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void searchProducts() {
